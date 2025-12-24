@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>8-bit Retro Pong - Hypervelocity Edition V9.2</title>
+    <style>
+        .crt-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 4px, 3px 100%; pointer-events: none; z-index: 100;
+        }
+        body::after {
+            content: " ";
+            display: block; position: fixed; top: 0; left: 0; bottom: 0; right: 0;
+            background: radial-gradient(circle, rgba(18, 16, 16, 0) 0%, rgba(18, 16, 16, 0.75) 100%);
+            opacity: 0.15; pointer-events: none; z-index: 101;
+            animation: flicker 0.15s infinite;
+        }
+        @keyframes flicker { 0% { opacity: 0.15; } 50% { opacity: 0.18; } 100% { opacity: 0.15; } }
+        body { 
+            margin: 0;
+            background-color: #050505; 
+            background-image: url('https://usagif.com/wp-content/uploads/gif/outerspace-77.gif.webp');
+            background-size: cover; background-position: center; background-repeat: no-repeat;
+            color: white; font-family: 'Courier New', Courier, monospace; overflow: hidden;
+            touch-action: none;
+            transition: background-image 0.5s ease-in-out;
+        }
+        canvas { display: block; background: rgba(0, 0, 0, 0.4); }
+        #overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10;
+        }
+        h1 { font-size: 3rem; margin: 0 0 10px 0; text-shadow: 0 0 20px #fff; letter-spacing: 5px; text-align: center; }
+        .config-area { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+        .config-row { display: flex; gap: 10px; }
+        .player-config { text-align: center; border: 2px solid #333; padding: 10px; border-radius: 8px; background: rgba(255,255,255,0.05); min-width: 120px; }
+        .color-box { width: 30px; height: 30px; cursor: pointer; border: 2px solid transparent; transition: 0.2s; }
+        .color-box.active { border-color: white; transform: scale(1.1); box-shadow: 0 0 10px white; }
+        .picker-row { display: flex; gap: 5px; justify-content: center; margin-top: 5px; }
+        .music-btn, .score-btn { padding: 5px 10px; background: #222; color: #fff; border: 1px solid #555; cursor: pointer; font-family: inherit; font-size: 0.8rem; }
+        .music-btn.active, .score-btn.active { background: #00ffcc; color: #000; font-weight: bold; border-color: #fff; }
+        .score-btn.active { background: #ffcc00; }
+        #start-btn { margin-top: 15px; padding: 12px 40px; font-size: 1.2rem; background: #fff; color: #000; border: none; cursor: pointer; font-family: inherit; font-weight: bold; transition: 0.2s; }
+        #score-ui { position: absolute; width: 100%; text-align: center; top: 30px; font-size: 2.5rem; pointer-events: none; z-index: 5; display: none; font-weight: bold; opacity: 0.6; }
+        #msg-ui { position: absolute; width: 100%; text-align: center; top: 75%; font-size: 1.1rem; color: #fff; pointer-events: none; display: none; animation: blink 0.8s infinite; text-shadow: 0 0 10px #fff; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    </style>
+</head>
+<body>
+    <div class="crt-overlay"></div>
+    <div id="score-ui">0 : 0</div>
+    <div id="msg-ui">TAP SCREEN TO SERVE</div>
+    <div id="overlay">
+        <h1 id="win-msg">COSMIC PONG</h1>
+        <div class="config-area">
+            <div class="config-row">
+                <div class="player-config"><div>P1 COLOR</div><div id="p1-colors" class="picker-row"></div></div>
+                <div class="player-config"><div>P2 (AI) COLOR</div><div id="p2-colors" class="picker-row"></div></div>
+            </div>
+            <div class="config-row">
+                <div class="player-config" style="width: 100%;">
+                    <div>SPACE THEME</div>
+                    <div class="picker-row">
+                        <button class="music-btn active" onclick="setBG(0, this)">NEBULA</button>
+                        <button class="music-btn" onclick="setBG(1, this)">GALAXY</button>
+                        <button class="music-btn" onclick="setBG(2, this)">CLASSIC</button>
+                    </div>
+                </div>
+            </div>
+            <div class="config-row">
+                <div class="player-config">
+                    <div>BGM STYLE</div>
+                    <div class="picker-row">
+                        <button class="music-btn active" onclick="setMusicStyle('techno', this)">TECHNO</button>
+                        <button class="music-btn" onclick="setMusicStyle('cyber', this)">CYBER</button>
+                        <button class="music-btn" onclick="setMusicStyle('chip', this)">CHIP</button>
+                    </div>
+                </div>
+                <div class="player-config">
+                    <div>WIN SCORE</div>
+                    <div class="picker-row">
+                        <button class="score-btn" onclick="setWinScore(5, this)">5</button>
+                        <button class="score-btn active" onclick="setWinScore(11, this)">11</button>
+                        <button class="score-btn" onclick="setWinScore(21, this)">21</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <button id="start-btn">START GAME</button>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const overlay = document.getElementById("overlay"), scoreUi = document.getElementById("score-ui"), msgUi = document.getElementById("msg-ui"), winMsg = document.getElementById("win-msg");
+        const colors = ['#ffffff', '#ff4d4d', '#4dff4d', '#4da6ff', '#ffff4d', '#ff4dff', '#00ffff'];
+        let p1Color = colors[3], p2Color = colors[1];
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let bgmInterval, currentMusicStyle = 'techno', winTarget = 11;
+        let lastTime = 0, globalTick = 0;
+
+        let topAuraColor = { r: 0, g: 255, b: 255 }, botAuraColor = { r: 0, g: 255, b: 255 };
+        let topAuraFlare = 0, botAuraFlare = 0;
+
+        function hexToRgb(hex) {
+            const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            return result ? { r: parseInt(result[1], 16), g: parseInt(result[2], 16), b: parseInt(result[3], 16) } : { r: 0, g: 255, b: 255 };
+        }
+
+        const bgImages = [
+            'https://usagif.com/wp-content/uploads/gif/outerspace-77.gif.webp',
+            'https://usagif.com/wp-content/uploads/gif/outerspace-58.gif',
+            'https://cdn.britannica.com/29/148329-050-269A9EFE/night-sky-Milky-Way-Galaxy.jpg'
+        ];
+        function setBG(index, btn) {
+            document.body.style.backgroundImage = `url('${bgImages[index]}')`;
+            const buttons = btn.parentElement.querySelectorAll('button');
+            buttons.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            playSound(880, 'sine', 0.1, 0.1);
+        }
+
+        let singularities = []; 
+        let wormholes = [];
+        let ripples = [], ballParticles = [], lightnings = [], borderParticles = [], anomalyParticles = [];
+        let shakeAmount = 0, freezeTimer = 0;
+        let particles = [], stars = [], trail = [], ball, p1, p2, gameState = 'MENU', isP2AI = true;
+        
+        function playSound(freq, type = 'square', duration = 0.1, vol = 0.1) {
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+                osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime); 
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.start(); osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        // 新增：閃電滋滋聲效果（白噪音 + 快速變頻）
+        function playLightningSound(power = 0) {
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const duration = 0.15 + power * 0.05;
+                const vol = 0.08 + power * 0.02;
+                
+                // 白噪音層
+                const bufferSize = audioCtx.sampleRate * duration;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buffer;
+                
+                // 高通濾波器（只保留高頻滋滋聲）
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'highpass';
+                filter.frequency.value = 2000 + power * 1000;
+                
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(audioCtx.destination);
+                noise.start();
+                noise.stop(audioCtx.currentTime + duration);
+                
+                // 疊加一個快速下降的高頻音（電弧感）
+                const osc = audioCtx.createOscillator();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(3000 + power * 2000, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(500, audioCtx.currentTime + duration);
+                
+                const gain2 = audioCtx.createGain();
+                gain2.gain.setValueAtTime(vol * 0.5, audioCtx.currentTime);
+                gain2.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                
+                osc.connect(gain2);
+                gain2.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        // 新增：黑洞重低音脈動
+        function playBlackHoleSound() {
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const duration = 0.8;
+                
+                // 極低頻脈動
+                const osc = audioCtx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(30, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + duration);
+                
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+                
+                // 疊加低頻噪音（引力波感）
+                const osc2 = audioCtx.createOscillator();
+                osc2.type = 'sawtooth';
+                osc2.frequency.value = 40;
+                
+                const gain2 = audioCtx.createGain();
+                gain2.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain2.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                
+                osc2.connect(gain2);
+                gain2.connect(audioCtx.destination);
+                osc2.start();
+                osc2.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        // 新增：白洞高頻脈動
+        function playWhiteHoleSound() {
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const duration = 0.6;
+                
+                // 高頻上升音（能量釋放感）
+                const osc = audioCtx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(2000, audioCtx.currentTime + duration);
+                
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+                
+                // 疊加閃爍感
+                const osc2 = audioCtx.createOscillator();
+                osc2.type = 'square';
+                osc2.frequency.value = 1200;
+                
+                const gain2 = audioCtx.createGain();
+                gain2.gain.setValueAtTime(0.05, audioCtx.currentTime);
+                gain2.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration * 0.5);
+                
+                osc2.connect(gain2);
+                gain2.connect(audioCtx.destination);
+                osc2.start();
+                osc2.stop(audioCtx.currentTime + duration * 0.5);
+            } catch (e) {}
+        }
+
+        // 新增：蟲洞空間扭曲音效
+        function playWormholeSound() {
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const duration = 0.7;
+                
+                // 頻率掃描（空間扭曲感）
+                const osc = audioCtx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(800, audioCtx.currentTime + duration * 0.5);
+                osc.frequency.linearRampToValueAtTime(200, audioCtx.currentTime + duration);
+                
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+                
+                // 疊加次元感（顫音）
+                const osc2 = audioCtx.createOscillator();
+                osc2.type = 'triangle';
+                osc2.frequency.value = 600;
+                
+                const tremolo = audioCtx.createGain();
+                tremolo.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                
+                const lfo = audioCtx.createOscillator();
+                lfo.frequency.value = 8; // 8Hz顫音
+                lfo.connect(tremolo.gain);
+                
+                const gain2 = audioCtx.createGain();
+                gain2.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain2.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                
+                osc2.connect(tremolo);
+                tremolo.connect(gain2);
+                gain2.connect(audioCtx.destination);
+                
+                lfo.start();
+                osc2.start();
+                lfo.stop(audioCtx.currentTime + duration);
+                osc2.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        // 新增：強化擊球音效（能量感）
+        function playPaddleHitSound(speed) {
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const baseFreq = 440 + speed * 10;
+                const duration = 0.15;
+                const vol = Math.min(0.25, 0.15 + speed * 0.01);
+                
+                // 主音（撞擊感）
+                const osc = audioCtx.createOscillator();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(baseFreq, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.5, audioCtx.currentTime + duration);
+                
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+                
+                // 疊加衝擊波音（噪音爆發）
+                const noise = audioCtx.createOscillator();
+                noise.type = 'sawtooth';
+                noise.frequency.value = baseFreq * 2;
+                
+                const gain2 = audioCtx.createGain();
+                gain2.gain.setValueAtTime(vol * 0.3, audioCtx.currentTime);
+                gain2.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration * 0.5);
+                
+                noise.connect(gain2);
+                gain2.connect(audioCtx.destination);
+                noise.start();
+                noise.stop(audioCtx.currentTime + duration * 0.5);
+            } catch (e) {}
+        }
+
+        // 新增：進球爆炸音效
+        function playGoalExplosionSound(energyLevel) {
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const duration = 0.8 + energyLevel * 0.2;
+                const baseFreq = 60 - energyLevel * 10;
+                
+                // 低頻爆炸
+                const osc = audioCtx.createOscillator();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(baseFreq, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + duration);
+                
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+                
+                // 爆炸噪音
+                const bufferSize = audioCtx.sampleRate * duration * 0.3;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+                }
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buffer;
+                
+                const gain2 = audioCtx.createGain();
+                gain2.gain.setValueAtTime(0.2 + energyLevel * 0.05, audioCtx.currentTime);
+                gain2.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration * 0.3);
+                
+                noise.connect(gain2);
+                gain2.connect(audioCtx.destination);
+                noise.start();
+            } catch (e) {}
+        }
+
+
+        const musicPresets = {
+            techno: { bass: [110, 0, 110, 146, 110, 0, 110, 164], bassType: 'sawtooth', tempo: 140, leadFreqs: [440, 523, 587, 659], vol: 0.04 },
+            cyber: { bass: [196, 196, 196, 147, 196, 196, 147, 0, 220, 220, 147, 196, 174, 147, 131, 147], bassType: 'square', tempo: 145, leadFreqs: [523, 587, 659, 784, 880, 1046], vol: 0.06 },
+            chip: { bass: [220, 330, 440, 330, 220, 440, 330, 440], bassType: 'triangle', tempo: 160, leadFreqs: [880, 1046, 1174, 1318], vol: 0.08 }
+        };
+        
+        function setMusicStyle(style, btn) {
+            currentMusicStyle = style;
+            document.querySelectorAll('.music-btn').forEach(b => { if(!b.getAttribute('onclick').includes('setBG')) b.classList.remove('active'); });
+            btn.classList.add('active');
+            playSound(440, 'sine', 0.1, 0.1);
+        }
+
+        function setWinScore(score, btn) {
+            winTarget = score;
+            document.querySelectorAll('.score-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            playSound(600, 'sine', 0.1, 0.1);
+        }
+
+        function startBGM() {
+            if (bgmInterval) clearInterval(bgmInterval);
+            let step = 0;
+            bgmInterval = setInterval(() => {
+                const style = musicPresets[currentMusicStyle];
+                if (gameState === 'PLAYING' || gameState === 'WAITING_SERVE') {
+                    const bassNote = style.bass[step % style.bass.length];
+                    if (bassNote > 0) playSound(bassNote, style.bassType, 0.15, style.vol);
+                    if (step % 2 === 0 && Math.random() > 0.4) playSound(style.leadFreqs[Math.floor(Math.random()*style.leadFreqs.length)], 'square', 0.1, style.vol * 0.7);
+                    step++;
+                }
+            }, 60000 / (musicPresets[currentMusicStyle].tempo * 2));
+        }
+
+        function triggerShake(amt) { shakeAmount = Math.max(shakeAmount, amt); }
+        function createRipple(x, y) { ripples.push({ x, y, r: 5, alpha: 1.0 }); }
+        
+        function serveBall() {
+            if (gameState !== 'WAITING_SERVE' || freezeTimer > 0) return;
+            gameState = 'PLAYING'; 
+            msgUi.style.display = 'none';
+            const angle = (Math.random()-0.5)*(Math.PI/4);
+            const speed = 12;
+            ball.dx = (ball.x < canvas.width/2 ? speed : -speed)*Math.cos(angle);
+            ball.dy = speed*Math.sin(angle);
+            playSound(600, 'sine', 0.2, 0.2);
+        }
+
+        window.addEventListener('mousedown', () => { if(gameState === 'WAITING_SERVE') serveBall(); });
+        window.addEventListener('touchstart', (e) => { if(gameState === 'WAITING_SERVE') { e.preventDefault(); serveBall(); } }, { passive: false });
+        document.getElementById('start-btn').onclick = (e) => { 
+            e.stopPropagation(); audioCtx.resume(); startBGM();
+            init(); 
+            overlay.style.display = 'none'; scoreUi.style.display = 'block'; 
+            scoreUi.innerText = "0 : 0"; gameState = 'WAITING_SERVE';
+            msgUi.innerText = "TAP SCREEN OR SPACE TO SERVE";
+            msgUi.style.display = 'block'; 
+        };
+
+        let keys = {};
+        window.onkeydown = e => { keys[e.key] = true; if(e.code==='Space') serveBall(); if(e.key.includes('Arrow')) isP2AI=false; };
+        window.onkeyup = e => keys[e.key] = false;
+
+        // 檢查新奇點位置是否與現有奇點重疊
+        function isPositionOverlapping(x, y, minDistance = 180) {
+            // 檢查與現有黑洞/白洞的距離
+            for (let s of singularities) {
+                if (Math.hypot(s.x - x, s.y - y) < minDistance) {
+                    return true;
+                }
+            }
+            // 檢查與現有蟲洞的距離
+            for (let w of wormholes) {
+                if (Math.hypot(w.a.x - x, w.a.y - y) < minDistance || 
+                    Math.hypot(w.b.x - x, w.b.y - y) < minDistance) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function spawnAnomalies() {
+            if (gameState !== 'PLAYING') return;
+            
+            // 生成黑洞或白洞
+            if (Math.random() < 0.007 && singularities.length < 2) {
+                let spawnX = canvas.width * 0.2 + Math.random() * canvas.width * 0.6, spawnY = canvas.height * 0.2 + Math.random() * canvas.height * 0.6;
+                
+                // 檢查是否與所有現有奇點重疊
+                if (!isPositionOverlapping(spawnX, spawnY, 180)) {
+                    const type = Math.random() > 0.5 ? 'BLACK' : 'WHITE';
+                    // 加入浮動速度和初始相位
+                    const driftSpeed = 0.3 + Math.random() * 0.4;
+                    const driftAngle = Math.random() * Math.PI * 2;
+                    const driftPhase = Math.random() * Math.PI * 2;
+                    singularities.push({ 
+                        x: spawnX, 
+                        y: spawnY, 
+                        baseX: spawnX,
+                        baseY: spawnY,
+                        type: type, 
+                        r: 50, 
+                        life: 450, 
+                        force: 0.38, 
+                        rot: 0,
+                        driftSpeed: driftSpeed,
+                        driftAngle: driftAngle,
+                        driftPhase: driftPhase
+                    });
+                    if (type === 'BLACK') {
+                        playBlackHoleSound();
+                    } else {
+                        playWhiteHoleSound();
+                    }
+                    triggerShake(8);
+                }
+            } 
+            
+            // 生成蟲洞
+            if (Math.random() < 0.004 && wormholes.length < 1) { 
+                const x = canvas.width * 0.2 + Math.random() * canvas.width * 0.6, y1 = canvas.height * 0.1 + Math.random() * canvas.height * 0.2, y2 = canvas.height * 0.7 + Math.random() * canvas.height * 0.2;
+                
+                // 檢查蟲洞的兩個端點是否都不與現有奇點重疊
+                if (!isPositionOverlapping(x, y1, 180) && !isPositionOverlapping(canvas.width - x, y2, 180)) {
+                    const driftSpeed = 0.25 + Math.random() * 0.35;
+                    const driftPhaseA = Math.random() * Math.PI * 2;
+                    const driftPhaseB = Math.random() * Math.PI * 2;
+                    wormholes.push({ 
+                        a: { x: x, y: y1, baseX: x, baseY: y1 }, 
+                        b: { x: canvas.width - x, y: y2, baseX: canvas.width - x, baseY: y2 }, 
+                        r: 35, 
+                        life: 550, 
+                        cooldown: 0, 
+                        rot: 0,
+                        driftSpeed: driftSpeed,
+                        driftPhaseA: driftPhaseA,
+                        driftPhaseB: driftPhaseB
+                    });
+                    playWormholeSound();
+                    triggerShake(8);
+                }
+            }
+        }
+
+        // --- 改良後的閃電產生器：分段數與範圍隨能量提升 ---
+        function createLightning(x, y, color, power = 0) {
+            let segments = [], currX = x, currY = y;
+            const count = Math.floor(4 + (power * 1.5));
+            const range = 50 + (power * 10);
+            for(let i=0; i<count; i++) {
+                let nextX = currX + (Math.random() - 0.5) * range;
+                let nextY = currY + (Math.random() - 0.5) * range;
+                segments.push({x1: currX, y1: currY, x2: nextX, y2: nextY});
+                currX = nextX; currY = nextY;
+            }
+            lightnings.push({ segments, color, life: 1.0, power: power });
+        }
+
+        function createParticles(x, y, color, count=12, speed=12) { for(let i=0; i<count; i++) particles.push({ x, y, vx: (Math.random()-0.5)*speed, vy: (Math.random()-0.5)*speed, life: 1.0, color }); }
+        
+        function init() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            const ph = canvas.height * 0.26;
+            ball = { x: canvas.width/2, y: canvas.height/2, dx: 0, dy: 0, r: 10, baseR: 10, absorptionCount: 0, color: "#ffffff", energyLevel: 0, invincible: false };
+            p1 = { x: 30, y: canvas.height/2-ph/2, w: 15, h: ph, score: 0, flash: 0 };
+            p2 = { x: canvas.width-45, y: canvas.height/2-ph/2, w: 15, h: ph, score: 0, flash: 0 };
+            singularities = [];
+            wormholes = []; ripples = []; ballParticles = []; lightnings = [];
+            borderParticles = []; trail = []; anomalyParticles = [];
+            stars = Array.from({length: 200}, () => ({ x: Math.random()*canvas.width, y: Math.random()*canvas.height, size: Math.random()*1.5+0.5, vx: (Math.random()-0.5)*0.2, vy: (Math.random()-0.5)*0.2 }));
+        }
+
+        function update(timeScale) {
+            globalTick += 1 * timeScale;
+            if (freezeTimer > 0) { freezeTimer--; return; }
+            stars.forEach(s => { s.x += s.vx * timeScale; s.y += s.vy * timeScale; if (s.x < 0) s.x = canvas.width; if (s.x > canvas.width) s.x = 0; if (s.y < 0) s.y = canvas.height; if (s.y > canvas.height) s.y = 0; });
+            const targetColor = { r: 0, g: 255, b: 255 };
+            [topAuraColor, botAuraColor].forEach(c => {
+                c.r += (targetColor.r - c.r) * 0.05 * timeScale;
+                c.g += (targetColor.g - c.g) * 0.05 * timeScale;
+                c.b += (targetColor.b - c.b) * 0.05 * timeScale;
+            });
+            topAuraFlare *= Math.pow(0.9, timeScale); botAuraFlare *= Math.pow(0.9, timeScale);
+
+            if (gameState === 'MENU') return;
+            const paddleSpeed = 28 * timeScale;
+            if (keys['w'] || keys['W']) p1.y -= paddleSpeed; if (keys['s'] || keys['S']) p1.y += paddleSpeed;
+            if (isP2AI && gameState === 'PLAYING') {
+                const targetY = ball.y - p2.h/2, aiSpeed = (ball.dx > 0 ? 19 : 9) * timeScale;
+                if (Math.abs(p2.y - targetY) > 10) p2.y += (p2.y < targetY ? aiSpeed : -aiSpeed);
+            } else if (!isP2AI) { if (keys['ArrowUp']) p2.y -= paddleSpeed; if (keys['ArrowDown']) p2.y += paddleSpeed; }
+            [p1, p2].forEach(p => p.y = Math.max(0, Math.min(canvas.height-p.h, p.y)));
+
+            if (gameState === 'PLAYING') {
+                spawnAnomalies();
+                let curSpd = Math.sqrt(ball.dx**2 + ball.dy**2);
+                ball.invincible = (curSpd >= 22);
+
+                // --- 無敵模式下的主動加速 (平滑處理) ---
+                if (ball.invincible) {
+                    const maxSpd = 38; 
+                    const accel = (maxSpd - curSpd) * 0.0015 * timeScale; 
+                    if (curSpd < maxSpd) {
+                        const ratio = (curSpd + accel) / curSpd;
+                        ball.dx *= ratio; ball.dy *= ratio;
+                        curSpd = Math.sqrt(ball.dx**2 + ball.dy**2);
+                    }
+                    if (Math.random() < 0.3) triggerShake(0.5);
+                }
+                
+                let spawnCount = 0, pColors = [];
+                if (curSpd < 11) { ball.color = "#ffffff"; ball.energyLevel = 0; }
+                else if (curSpd < 16) { ball.color = `rgb(255, 255, ${Math.floor(255 * (1 - (curSpd-11)/5))})`; ball.energyLevel = 1; spawnCount = 1; pColors = ['#ffff00']; }
+                else if (curSpd < 22) { ball.color = `rgb(255, ${Math.floor(255 - 127 * (curSpd-16)/6)}, 0)`; ball.energyLevel = 2; spawnCount = 4; pColors = ['#ff9800', '#ffeb3b']; }
+                else { ball.color = `rgb(255, ${Math.floor(Math.max(0, 128 * (1 - (curSpd-22)/10)))}, 0)`; ball.energyLevel = 3; spawnCount = 8; pColors = ['#ff0000', '#ff5722', '#ffffff']; }
+
+                // 閃電觸發：顏色隨球體變化，能量等級同步傳入 
+                if (curSpd > 14 && Math.random() < (ball.invincible ? 0.45 : 0.18)) {
+                    createLightning(ball.x, ball.y, ball.color, ball.energyLevel);
+                }
+
+                for(let i=0; i<spawnCount; i++) ballParticles.push({ x: ball.x, y: ball.y, vx: -ball.dx * 0.2 + (Math.random()-0.5)*4, vy: -ball.dy * 0.2 + (Math.random()-0.5)*4, life: 1.0, size: Math.random() * (ball.energyLevel * 2 + 2), color: pColors[Math.floor(Math.random()*pColors.length)] });
+                
+                if (ball.y + ball.r > canvas.height || ball.y - ball.r < 0) {
+                    const isTop = ball.y - ball.r < 0;
+                    const ballRGB = ball.color.startsWith('rgb') ? { r: parseInt(ball.color.split('(')[1]), g: parseInt(ball.color.split(',')[1]), b: parseInt(ball.color.split(',')[2]) } : hexToRgb(ball.color);
+                    if (isTop) { topAuraColor = {...ballRGB}; topAuraFlare = 30; ball.y = ball.r; } else { botAuraColor = {...ballRGB}; botAuraFlare = 30; ball.y = canvas.height - ball.r; }
+                    ball.dy *= -1; triggerShake(Math.abs(ball.dy)*0.5); createRipple(ball.x, isTop ? 0 : canvas.height); playSound(150 + curSpd*5, 'square', 0.1, 0.05);
+                    for(let i=0; i<15; i++) borderParticles.push({ x: ball.x, y: isTop ? 0 : canvas.height, vx: (Math.random() > 0.5 ? 1 : -1) * (Math.random() * 8 + 4), vy: isTop ? Math.random() * 2 : -Math.random() * 2, life: 1.0, type: 'BURST', color: ball.color });
+                }
+
+                singularities = singularities.filter(s => {
+                    // 更新黑洞白洞的浮動位置
+                    if (s.baseX !== undefined) {
+                        const driftX = Math.sin(globalTick * 0.02 * s.driftSpeed + s.driftPhase) * 15;
+                        const driftY = Math.cos(globalTick * 0.015 * s.driftSpeed + s.driftPhase + s.driftAngle) * 15;
+                        s.x = s.baseX + driftX;
+                        s.y = s.baseY + driftY;
+                    }
+                    const dist = Math.hypot(s.x - ball.x, s.y - ball.y);
+                    s.rot += 0.05 * timeScale;
+                    if (Math.random() < 0.4) {
+                        if (s.type === 'BLACK') { 
+                            const ang = Math.random() * Math.PI * 2, r = s.r + 20 + Math.random() * 20;
+                            anomalyParticles.push({ x: s.x + Math.cos(ang)*r, y: s.y + Math.sin(ang)*r, cx: s.x, cy: s.y, ang: ang, r: r, life: 1.0, type: 'IN', color: '#4b0082' });
+                        } else { 
+                            const ang = Math.random() * Math.PI * 2;
+                            anomalyParticles.push({ x: s.x, y: s.y, vx: Math.cos(ang)*5, vy: Math.sin(ang)*5, life: 1.0, type: 'OUT', color: '#00ffff' });
+                        }
+                    }
+                    if (ball.invincible && dist < s.r + ball.r) { 
+                        createParticles(s.x, s.y, s.type==='BLACK'?'#8a2be2':'#00ffff', 40, 25);
+                        
+                        // 吸收奇點力量！球變大
+                        ball.absorptionCount++;
+                        ball.r = ball.baseR + ball.absorptionCount * 2.5; // 每吸收一個增加2.5半徑
+                        
+                        // 吸收特效：從奇點向球發射能量粒子
+                        for(let i = 0; i < 20; i++) {
+                            const angle = (Math.PI * 2 * i / 20);
+                            const color = s.type === 'BLACK' ? '#8a2be2' : '#00ffff';
+                            anomalyParticles.push({
+                                x: s.x,
+                                y: s.y,
+                                vx: Math.cos(angle) * 8,
+                                vy: Math.sin(angle) * 8,
+                                life: 0.8,
+                                type: 'ABSORB',
+                                color: color,
+                                targetX: ball.x,
+                                targetY: ball.y
+                            });
+                        }
+                        
+                        // 根據類型播放不同的摧毀音效
+                        if (s.type === 'BLACK') {
+                            playBlackHoleSound(); // 黑洞被摧毀的低沉音
+                            playSound(50, 'noise', 0.5, 0.3);
+                        } else {
+                            playWhiteHoleSound(); // 白洞被摧毀的高亢音
+                            playSound(2000, 'sine', 0.3, 0.2);
+                        }
+                        
+                        // 吸收音效
+                        playSound(400 + ball.absorptionCount * 100, 'sine', 0.3, 0.15);
+                        
+                        triggerShake(25); 
+                        return false; 
+                    } 
+                    else if (!ball.invincible && dist < 320) {
+                        const angle = Math.atan2(s.y - ball.y, s.x - ball.x), power = (1 - dist/280) * s.force * 1.5;
+                        if (s.type === 'BLACK') { ball.dx += Math.cos(angle) * power * timeScale; ball.dy += Math.sin(angle) * power * timeScale; } 
+                        else { ball.dx -= Math.cos(angle) * power * 1.8 * timeScale; ball.dy -= Math.sin(angle) * power * 1.8 * timeScale; }
+                    }
+                    s.life -= 1 * timeScale;
+                    return s.life > 0;
+                });
+
+                wormholes = wormholes.filter(w => {
+                    // 更新蟲洞端點的浮動位置
+                    if (w.a.baseX !== undefined) {
+                        const driftAX = Math.sin(globalTick * 0.018 * w.driftSpeed + w.driftPhaseA) * 12;
+                        const driftAY = Math.cos(globalTick * 0.014 * w.driftSpeed + w.driftPhaseA) * 12;
+                        w.a.x = w.a.baseX + driftAX;
+                        w.a.y = w.a.baseY + driftAY;
+                        
+                        const driftBX = Math.sin(globalTick * 0.02 * w.driftSpeed + w.driftPhaseB) * 12;
+                        const driftBY = Math.cos(globalTick * 0.016 * w.driftSpeed + w.driftPhaseB) * 12;
+                        w.b.x = w.b.baseX + driftBX;
+                        w.b.y = w.b.baseY + driftBY;
+                    }
+                    w.life -= 1 * timeScale; w.rot += 0.08 * timeScale; if(w.cooldown > 0) w.cooldown -= 1 * timeScale;
+                    [w.a, w.b].forEach(pt => {
+                        if (Math.random() < 0.3) {
+                            const ang = Math.random() * Math.PI * 2;
+                            anomalyParticles.push({ x: pt.x + Math.cos(ang)*w.r, y: pt.y + Math.sin(ang)*w.r, life: 0.8, type: 'ORBIT', color: '#00ffcc', cx: pt.x, cy: pt.y, ang: ang, r: w.r });
+                        }
+                    });
+                    const hA = Math.hypot(w.a.x - ball.x, w.a.y - ball.y) < w.r + ball.r, hB = Math.hypot(w.b.x - ball.x, w.b.y - ball.y) < w.r + ball.r;
+                    if (hA || hB) {
+                        if (ball.invincible) { 
+                            createParticles(w.a.x, w.a.y, '#00ffcc', 20, 20); createParticles(w.b.x, w.b.y, '#00ffcc', 20, 20); 
+                            
+                            // 吸收蟲洞力量！球變大
+                            ball.absorptionCount++;
+                            ball.r = ball.baseR + ball.absorptionCount * 2.5;
+                            
+                            // 從兩個端點向球發射能量粒子
+                            [w.a, w.b].forEach(pt => {
+                                for(let i = 0; i < 15; i++) {
+                                    const angle = (Math.PI * 2 * i / 15);
+                                    anomalyParticles.push({
+                                        x: pt.x,
+                                        y: pt.y,
+                                        vx: Math.cos(angle) * 10,
+                                        vy: Math.sin(angle) * 10,
+                                        life: 0.8,
+                                        type: 'ABSORB',
+                                        color: '#00ffcc',
+                                        targetX: ball.x,
+                                        targetY: ball.y
+                                    });
+                                }
+                            });
+                            
+                            // 蟲洞被摧毀的音效
+                            playWormholeSound();
+                            playLightningSound(2); // 空間崩潰的閃電音
+                            
+                            // 吸收音效
+                            playSound(400 + ball.absorptionCount * 100, 'sine', 0.3, 0.15);
+                            
+                            triggerShake(20); 
+                            return false; 
+                        } 
+                        else if (w.cooldown <= 0) { 
+                            if (hA) { ball.x = w.b.x; ball.y = w.b.y; } 
+                            else { ball.x = w.a.x; ball.y = w.a.y; } 
+                            w.cooldown = 30; 
+                            
+                            // 傳送音效
+                            playWormholeSound();
+                        }
+                    }
+                    return w.life > 0;
+                });
+
+                const maxTrail = ball.invincible ? 40 : (10 + ball.energyLevel * 12);
+                trail.push({x: ball.x, y: ball.y, color: ball.color});
+                while (trail.length > maxTrail) trail.shift();
+                ball.x += ball.dx * timeScale; ball.y += ball.dy * timeScale;
+                [p1, p2].forEach(p => {
+                    if (ball.x+ball.r > p.x && ball.x-ball.r < p.x+p.w && ball.y+ball.r > p.y && ball.y-ball.r < p.y+p.h) {
+                        let cp = (ball.y-(p.y+p.h/2))/(p.h/2), nextSpd = Math.sqrt(ball.dx**2+ball.dy**2)*1.04;
+                        ball.dx = (p===p1?1:-1)*nextSpd*Math.cos(Math.PI/4*cp); ball.dy = nextSpd*Math.sin(Math.PI/4*cp);
+                        ball.x = (p===p1?p1.x+p1.w+ball.r:p2.x-ball.r); p.flash = 1.0; createParticles(ball.x, ball.y, p===p1?p1Color:p2Color);
+                        
+                        // 使用新的強化擊球音效
+                        playPaddleHitSound(curSpd);
+                        
+                        // 如果球速夠快，加上閃電音效
+                        if (curSpd > 15) {
+                            playLightningSound(Math.floor((curSpd - 15) / 5));
+                        }
+                        
+                        triggerShake(nextSpd*1.8 + (nextSpd>10?Math.pow(nextSpd-10,1.8)*1.5:0)); 
+                    }
+                });
+                if (ball.x < 0 || ball.x > canvas.width) {
+                    const winCol = (ball.x < 0 ? p2Color : p1Color);
+                    const goalX = ball.x < 0 ? 0 : canvas.width;
+                    const goalY = ball.y;
+                    
+                    // 原有的粒子效果
+                    for(let i=0; i<[40, 80, 150, 300][ball.energyLevel]; i++) particles.push({ x: goalX, y: goalY, vx: (ball.x < 0 ? 1 : -1) * (Math.random() * (10 + ball.energyLevel * 12)), vy: (Math.random() - 0.5) * (20 + ball.energyLevel * 12), life: 1.5 + Math.random(), color: Math.random() > 0.3 ? winCol : ball.color });
+                    
+                    // 新增：進球時的閃電擴散效果
+                    const lightningCount = 6 + ball.energyLevel * 3; // 根據能量等級產生更多閃電
+                    for(let i = 0; i < lightningCount; i++) {
+                        const angle = (Math.PI * 2 * i / lightningCount) + (Math.random() - 0.5) * 0.3;
+                        const distance = 150 + ball.energyLevel * 80 + Math.random() * 100;
+                        const endX = goalX + Math.cos(angle) * distance;
+                        const endY = goalY + Math.sin(angle) * distance;
+                        
+                        // 創建從進球點向外擴散的閃電
+                        let segments = [];
+                        let currX = goalX, currY = goalY;
+                        const segmentCount = 5 + Math.floor(ball.energyLevel * 2);
+                        
+                        for(let j = 0; j < segmentCount; j++) {
+                            const t = (j + 1) / segmentCount;
+                            let nextX = goalX + (endX - goalX) * t + (Math.random() - 0.5) * 40;
+                            let nextY = goalY + (endY - goalY) * t + (Math.random() - 0.5) * 40;
+                            segments.push({x1: currX, y1: currY, x2: nextX, y2: nextY});
+                            currX = nextX;
+                            currY = nextY;
+                        }
+                        
+                        lightnings.push({ 
+                            segments, 
+                            color: Math.random() > 0.5 ? winCol : '#ffffff', 
+                            life: 1.2 + Math.random() * 0.5, 
+                            power: ball.energyLevel 
+                        });
+                    }
+                    
+                    // 額外的環形閃電波
+                    for(let ring = 0; ring < 2 + ball.energyLevel; ring++) {
+                        setTimeout(() => {
+                            const ringRadius = 80 + ring * 60;
+                            const ringSegments = 12;
+                            for(let i = 0; i < ringSegments; i++) {
+                                const angle1 = (Math.PI * 2 * i / ringSegments);
+                                const angle2 = (Math.PI * 2 * (i + 1) / ringSegments);
+                                const segments = [{
+                                    x1: goalX + Math.cos(angle1) * ringRadius,
+                                    y1: goalY + Math.sin(angle1) * ringRadius,
+                                    x2: goalX + Math.cos(angle2) * ringRadius,
+                                    y2: goalY + Math.sin(angle2) * ringRadius
+                                }];
+                                lightnings.push({ 
+                                    segments, 
+                                    color: winCol, 
+                                    life: 0.8, 
+                                    power: ball.energyLevel 
+                                });
+                            }
+                            // 為每層環形閃電播放音效
+                            playLightningSound(ball.energyLevel);
+                        }, ring * 50);
+                    }
+                    
+                    // 使用新的進球爆炸音效
+                    playGoalExplosionSound(ball.energyLevel);
+                    
+                    // 額外的閃電音效（延遲一點點製造層次感）
+                    setTimeout(() => {
+                        playLightningSound(ball.energyLevel);
+                    }, 100);
+                    
+                    triggerShake(20 + ball.energyLevel * 15); freezeTimer = [25, 40, 60, 100][ball.energyLevel];
+                    if (ball.x > canvas.width) p1.score++; else p2.score++;
+                    scoreUi.innerText = `${p1.score} : ${p2.score}`;
+                    if (p1.score >= winTarget || p2.score >= winTarget) { gameState = 'MENU'; winMsg.innerText = `PLAYER ${p1.score>=winTarget?1:2} WINS!`; winMsg.style.color = p1.score>=winTarget?p1Color:p2Color; overlay.style.display='flex'; } 
+                    else { 
+                        gameState = 'WAITING_SERVE'; 
+                        msgUi.style.display='block'; 
+                        // 隨機決定球的位置（左側或右側）
+                        const serveFromLeft = Math.random() < 0.5;
+                        ball.x = serveFromLeft ? canvas.width * 0.25 : canvas.width * 0.75;
+                        ball.y = canvas.height/2; 
+                        ball.dx = 0; 
+                        ball.dy = 0; 
+                        singularities = []; 
+                        wormholes = []; 
+                        ballParticles=[]; 
+                        lightnings=[]; 
+                    }
+                }
+            }
+            anomalyParticles = anomalyParticles.filter(p => {
+                p.life -= 0.02 * timeScale;
+                if (p.type === 'IN') { p.r -= 1.2 * timeScale; p.ang += 0.1 * timeScale; p.x = p.cx + Math.cos(p.ang)*p.r; p.y = p.cy + Math.sin(p.ang)*p.r; }
+                else if (p.type === 'OUT') { p.x += p.vx * timeScale; p.y += p.vy * timeScale; }
+                else if (p.type === 'ORBIT') { p.ang += 0.15 * timeScale; p.x = p.cx + Math.cos(p.ang)*p.r; p.y = p.cy + Math.sin(p.ang)*p.r; }
+                else if (p.type === 'ABSORB') { 
+                    // 粒子飛向球的位置
+                    const dx = p.targetX - p.x;
+                    const dy = p.targetY - p.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > 5) {
+                        p.vx = (dx / dist) * 12;
+                        p.vy = (dy / dist) * 12;
+                        p.x += p.vx * timeScale;
+                        p.y += p.vy * timeScale;
+                    } else {
+                        // 到達球的位置就消失
+                        p.life = 0;
+                    }
+                }
+                return p.life > 0 && (p.type !== 'IN' || p.r > 5);
+            });
+            ballParticles = ballParticles.filter(p => { p.x += p.vx * timeScale; p.y += p.vy * timeScale; p.life -= 0.03 * timeScale; return p.life > 0; });
+            borderParticles = borderParticles.filter(p => { p.x += p.vx * timeScale; p.y += p.vy * timeScale; p.life -= (p.type==='BURST' ? 0.04 : 0.02) * timeScale; if(p.type==='BURST') p.vx *= 0.95; return p.life > 0; });
+            lightnings = lightnings.filter(l => { l.life -= 0.15 * timeScale; return l.life > 0; });
+            ripples = ripples.filter(r => { r.r += 4 * timeScale; r.alpha -= 0.03 * timeScale; return r.alpha > 0; });
+            particles = particles.filter(p => { p.x+=p.vx * timeScale; p.y+=p.vy * timeScale; p.life-=0.02 * timeScale; return p.life>0; });
+            if (shakeAmount > 0) shakeAmount *= 0.85; 
+        }
+
+        function draw() {
+            ctx.save();
+            if (shakeAmount > 0.1) ctx.translate((Math.random()-0.5)*shakeAmount, (Math.random()-0.5)*shakeAmount);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const baseH = 50;
+            const topH = baseH + topAuraFlare + Math.sin(globalTick * 0.05) * 10;
+            const topGrad = ctx.createLinearGradient(0, 0, 0, topH);
+            topGrad.addColorStop(0, `rgba(${topAuraColor.r}, ${topAuraColor.g}, ${topAuraColor.b}, 0.5)`); topGrad.addColorStop(1, 'transparent');
+            ctx.fillStyle = topGrad; ctx.fillRect(0, 0, canvas.width, topH);
+            const botH = baseH + botAuraFlare + Math.sin(globalTick * 0.05) * 10;
+            const botGrad = ctx.createLinearGradient(0, canvas.height, 0, canvas.height - botH);
+            botGrad.addColorStop(0, `rgba(${botAuraColor.r}, ${botAuraColor.g}, ${botAuraColor.b}, 0.5)`); botGrad.addColorStop(1, 'transparent');
+            ctx.fillStyle = botGrad; ctx.fillRect(0, canvas.height - botH, canvas.width, botH);
+
+            stars.forEach(s => { ctx.fillStyle = "rgba(255,255,255,0.6)"; ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI*2); ctx.fill(); });
+            anomalyParticles.forEach(p => { ctx.fillStyle = p.color; ctx.globalAlpha = p.life; ctx.fillRect(p.x, p.y, 2, 2); });
+            borderParticles.forEach(p => { ctx.fillStyle = p.color; ctx.globalAlpha = p.life * 0.6; if(p.type==='BURST') ctx.fillRect(p.x, p.y, 6, 2); else ctx.fillRect(p.x, p.y, 2, 2); });
+            ripples.forEach(r => { ctx.save(); ctx.globalAlpha = r.alpha; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI*2); ctx.stroke(); ctx.restore(); });
+            ballParticles.forEach(p => { ctx.save(); ctx.globalAlpha = p.life; ctx.fillStyle = p.color; ctx.shadowBlur = ball.energyLevel * 5; ctx.shadowColor = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill(); ctx.restore(); });
+            
+            // --- 分層渲染：電漿閃電特效 (Plasma Ball Effect) ---
+            lightnings.forEach(l => { 
+                ctx.save(); 
+                ctx.globalAlpha = l.life; 
+                ctx.lineCap = "round"; ctx.lineJoin = "round";
+                
+                // 第一層：外部電漿光暈 
+                ctx.strokeStyle = l.color; 
+                ctx.lineWidth = 1.2 + (l.power * 3.5); 
+                ctx.shadowBlur = 10 + (l.power * 8); 
+                ctx.shadowColor = l.color; 
+                ctx.beginPath(); 
+                l.segments.forEach(seg => { ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); }); 
+                ctx.stroke(); 
+
+                // 第二層：核心高能白線 (Plasma Core) - 僅在高等級觸發
+                if (l.power >= 2) {
+                    ctx.strokeStyle = "#ffffff";
+                    ctx.lineWidth = 1 + (l.power * 0.5);
+                    ctx.shadowBlur = 2;
+                    ctx.stroke();
+                }
+                ctx.restore(); 
+            });
+
+            singularities.forEach(s => { 
+                ctx.save();
+                
+                if (s.type === 'BLACK') {
+                    // === 黑洞渲染 ===
+                    
+                    // 1. 外層吸積盤光環（多層螺旋）
+                    for (let ring = 3; ring >= 1; ring--) {
+                        const ringRadius = s.r * (0.7 + ring * 0.25);
+                        const gradient = ctx.createRadialGradient(s.x, s.y, ringRadius * 0.3, s.x, s.y, ringRadius);
+                        
+                        if (ring === 3) {
+                            gradient.addColorStop(0, 'rgba(138, 43, 226, 0.4)'); // 紫色
+                            gradient.addColorStop(0.5, 'rgba(75, 0, 130, 0.3)');
+                            gradient.addColorStop(1, 'transparent');
+                        } else if (ring === 2) {
+                            gradient.addColorStop(0, 'rgba(255, 100, 0, 0.35)'); // 橙色
+                            gradient.addColorStop(0.5, 'rgba(200, 50, 50, 0.25)');
+                            gradient.addColorStop(1, 'transparent');
+                        } else {
+                            gradient.addColorStop(0, 'rgba(255, 200, 100, 0.3)'); // 黃橙色
+                            gradient.addColorStop(0.5, 'rgba(255, 150, 50, 0.2)');
+                            gradient.addColorStop(1, 'transparent');
+                        }
+                        
+                        ctx.fillStyle = gradient;
+                        ctx.beginPath();
+                        ctx.arc(s.x, s.y, ringRadius, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    
+                    // 2. 螺旋吸積盤線條（順時針旋轉）
+                    ctx.strokeStyle = 'rgba(255, 150, 50, 0.6)';
+                    ctx.lineWidth = 2;
+                    const spiralArms = 3;
+                    for (let arm = 0; arm < spiralArms; arm++) {
+                        ctx.beginPath();
+                        for (let i = 0; i < 50; i++) {
+                            const t = i / 50;
+                            const angle = s.rot * 2 + arm * (Math.PI * 2 / spiralArms) + t * Math.PI * 4;
+                            const radius = s.r * 0.4 + t * s.r * 0.8;
+                            const x = s.x + Math.cos(angle) * radius;
+                            const y = s.y + Math.sin(angle) * radius;
+                            if (i === 0) ctx.moveTo(x, y);
+                            else ctx.lineTo(x, y);
+                        }
+                        ctx.globalAlpha = 0.4;
+                        ctx.stroke();
+                        ctx.globalAlpha = 1;
+                    }
+                    
+                    // 3. 事件視界（絕對黑的核心）
+                    const eventHorizon = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r * 0.35);
+                    eventHorizon.addColorStop(0, '#000000');
+                    eventHorizon.addColorStop(0.8, '#000000');
+                    eventHorizon.addColorStop(1, 'rgba(0, 0, 0, 0.5)');
+                    ctx.fillStyle = eventHorizon;
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.r * 0.35, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // 4. 引力透鏡效果（邊緣高光）
+                    ctx.strokeStyle = 'rgba(100, 150, 255, 0.6)';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.r * 0.36, 0, Math.PI * 2);
+                    ctx.stroke();
+                    
+                } else {
+                    // === 白洞渲染 ===
+                    
+                    // 1. 內層爆發核心（超亮白光）
+                    const coreGrad = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r * 0.3);
+                    coreGrad.addColorStop(0, '#ffffff');
+                    coreGrad.addColorStop(0.5, '#ffffff');
+                    coreGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                    ctx.fillStyle = coreGrad;
+                    ctx.shadowBlur = 30;
+                    ctx.shadowColor = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.r * 0.3, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                    
+                    // 2. 多層能量波環（向外擴散）
+                    for (let ring = 1; ring <= 3; ring++) {
+                        const ringRadius = s.r * (0.4 + ring * 0.25);
+                        const pulseOffset = Math.sin(globalTick * 0.1 + ring * 0.5) * 8;
+                        const gradient = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, ringRadius + pulseOffset);
+                        
+                        if (ring === 1) {
+                            gradient.addColorStop(0, 'rgba(255, 255, 255, 0.5)');
+                            gradient.addColorStop(0.5, 'rgba(0, 255, 255, 0.4)');
+                            gradient.addColorStop(1, 'transparent');
+                        } else if (ring === 2) {
+                            gradient.addColorStop(0, 'rgba(0, 255, 255, 0.35)');
+                            gradient.addColorStop(0.6, 'rgba(100, 200, 255, 0.25)');
+                            gradient.addColorStop(1, 'transparent');
+                        } else {
+                            gradient.addColorStop(0, 'rgba(150, 220, 255, 0.25)');
+                            gradient.addColorStop(0.7, 'rgba(200, 240, 255, 0.15)');
+                            gradient.addColorStop(1, 'transparent');
+                        }
+                        
+                        ctx.fillStyle = gradient;
+                        ctx.beginPath();
+                        ctx.arc(s.x, s.y, ringRadius + pulseOffset, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    
+                    // 3. 螺旋噴射線條（逆時針旋轉，向外）
+                    ctx.strokeStyle = 'rgba(0, 255, 255, 0.7)';
+                    ctx.lineWidth = 2.5;
+                    const ejectArms = 4;
+                    for (let arm = 0; arm < ejectArms; arm++) {
+                        ctx.beginPath();
+                        for (let i = 0; i < 40; i++) {
+                            const t = i / 40;
+                            const angle = -s.rot * 2.5 + arm * (Math.PI * 2 / ejectArms) + t * Math.PI * 3;
+                            const radius = s.r * 0.2 + t * s.r * 1.0;
+                            const x = s.x + Math.cos(angle) * radius;
+                            const y = s.y + Math.sin(angle) * radius;
+                            if (i === 0) ctx.moveTo(x, y);
+                            else ctx.lineTo(x, y);
+                        }
+                        ctx.globalAlpha = 0.5 * (1 - Math.abs(Math.sin(globalTick * 0.08 + arm * 0.5)));
+                        ctx.stroke();
+                        ctx.globalAlpha = 1;
+                    }
+                    
+                    // 4. 光芒射線（8個方向）
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+                    ctx.lineWidth = 2;
+                    for (let ray = 0; ray < 8; ray++) {
+                        const angle = ray * (Math.PI / 4) + globalTick * 0.02;
+                        const innerR = s.r * 0.35;
+                        const outerR = s.r * 0.8 + Math.sin(globalTick * 0.1 + ray) * 10;
+                        ctx.beginPath();
+                        ctx.moveTo(s.x + Math.cos(angle) * innerR, s.y + Math.sin(angle) * innerR);
+                        ctx.lineTo(s.x + Math.cos(angle) * outerR, s.y + Math.sin(angle) * outerR);
+                        ctx.globalAlpha = 0.3 + Math.sin(globalTick * 0.15 + ray * 0.3) * 0.2;
+                        ctx.stroke();
+                        ctx.globalAlpha = 1;
+                    }
+                }
+                
+                ctx.restore();
+            });
+            wormholes.forEach(w => { 
+                [w.a, w.b].forEach(pt => {
+                    ctx.save();
+                    
+                    // 1. 外層時空扭曲效果（多層同心圓）
+                    for (let ring = 4; ring >= 1; ring--) {
+                        const ringRadius = w.r * (0.4 + ring * 0.2);
+                        const pulseOffset = Math.sin(globalTick * 0.08 + ring * 0.7) * 5;
+                        
+                        const gradient = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, ringRadius + pulseOffset);
+                        
+                        if (ring === 4) {
+                            gradient.addColorStop(0, 'rgba(0, 255, 204, 0.15)');
+                            gradient.addColorStop(0.6, 'rgba(0, 200, 255, 0.1)');
+                            gradient.addColorStop(1, 'transparent');
+                        } else if (ring === 3) {
+                            gradient.addColorStop(0, 'rgba(0, 255, 204, 0.25)');
+                            gradient.addColorStop(0.6, 'rgba(0, 220, 255, 0.15)');
+                            gradient.addColorStop(1, 'transparent');
+                        } else if (ring === 2) {
+                            gradient.addColorStop(0, 'rgba(100, 255, 255, 0.35)');
+                            gradient.addColorStop(0.5, 'rgba(0, 255, 204, 0.2)');
+                            gradient.addColorStop(1, 'transparent');
+                        } else {
+                            gradient.addColorStop(0, 'rgba(200, 255, 255, 0.4)');
+                            gradient.addColorStop(0.4, 'rgba(100, 255, 230, 0.25)');
+                            gradient.addColorStop(1, 'transparent');
+                        }
+                        
+                        ctx.fillStyle = gradient;
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, ringRadius + pulseOffset, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    
+                    // 2. 螺旋時空漩渦（6條旋轉臂）
+                    ctx.strokeStyle = 'rgba(0, 255, 204, 0.7)';
+                    ctx.lineWidth = 2;
+                    const arms = 6;
+                    for (let arm = 0; arm < arms; arm++) {
+                        ctx.beginPath();
+                        for (let i = 0; i < 30; i++) {
+                            const t = i / 30;
+                            const angle = w.rot * 3 + arm * (Math.PI * 2 / arms) + t * Math.PI * 5;
+                            const radius = w.r * 0.15 + t * w.r * 0.75;
+                            const x = pt.x + Math.cos(angle) * radius;
+                            const y = pt.y + Math.sin(angle) * radius;
+                            if (i === 0) ctx.moveTo(x, y);
+                            else ctx.lineTo(x, y);
+                        }
+                        ctx.globalAlpha = 0.5 + Math.sin(globalTick * 0.1 + arm * 0.5) * 0.2;
+                        ctx.stroke();
+                        ctx.globalAlpha = 1;
+                    }
+                    
+                    // 3. 內層光暈核心
+                    const coreGrad = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, w.r * 0.25);
+                    coreGrad.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+                    coreGrad.addColorStop(0.5, 'rgba(0, 255, 204, 0.6)');
+                    coreGrad.addColorStop(1, 'transparent');
+                    ctx.fillStyle = coreGrad;
+                    ctx.shadowBlur = 20;
+                    ctx.shadowColor = '#00ffcc';
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, w.r * 0.25, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                    
+                    // 4. 旋轉虛線環（時空撕裂效果）
+                    for (let layer = 0; layer < 3; layer++) {
+                        const layerRadius = w.r * (0.5 + layer * 0.15);
+                        const dashLength = 8 - layer * 2;
+                        const gapLength = 20 - layer * 5;
+                        
+                        ctx.strokeStyle = `rgba(0, 255, 255, ${0.6 - layer * 0.15})`;
+                        ctx.lineWidth = 2 - layer * 0.3;
+                        ctx.setLineDash([dashLength, gapLength]);
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, layerRadius, w.rot * (1 + layer * 0.5), w.rot * (1 + layer * 0.5) + Math.PI * 2);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    }
+                    
+                    // 5. 電弧閃光效果（隨機出現）
+                    if (Math.random() < 0.15) {
+                        const arcCount = 3;
+                        for (let i = 0; i < arcCount; i++) {
+                            const startAngle = Math.random() * Math.PI * 2;
+                            const endAngle = startAngle + (Math.random() * 0.5 + 0.3);
+                            const arcRadius = w.r * (0.3 + Math.random() * 0.4);
+                            
+                            ctx.strokeStyle = 'rgba(100, 255, 255, 0.8)';
+                            ctx.lineWidth = 1.5;
+                            ctx.beginPath();
+                            ctx.arc(pt.x, pt.y, arcRadius, startAngle, endAngle);
+                            ctx.stroke();
+                        }
+                    }
+                    
+                    ctx.restore();
+                }); 
+                
+                // 6. 連接兩個端點的能量束（如果兩個點都存在）
+                if (w.a && w.b) {
+                    ctx.save();
+                    
+                    // 繪製多條扭曲的連接線
+                    const connectionLines = 5;
+                    for (let line = 0; line < connectionLines; line++) {
+                        ctx.beginPath();
+                        ctx.moveTo(w.a.x, w.a.y);
+                        
+                        // 使用貝塞爾曲線創造扭曲效果
+                        const midX = (w.a.x + w.b.x) / 2;
+                        const midY = (w.a.y + w.b.y) / 2;
+                        const offset = Math.sin(globalTick * 0.05 + line * 0.5) * 30;
+                        const perpX = -(w.b.y - w.a.y) / Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) * offset;
+                        const perpY = (w.b.x - w.a.x) / Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) * offset;
+                        
+                        ctx.quadraticCurveTo(midX + perpX, midY + perpY, w.b.x, w.b.y);
+                        
+                        ctx.strokeStyle = `rgba(0, 255, 204, ${0.15 - line * 0.02})`;
+                        ctx.lineWidth = 3 - line * 0.4;
+                        ctx.stroke();
+                    }
+                    
+                    ctx.restore();
+                }
+            });
+            trail.forEach((t, i) => { ctx.fillStyle = t.color; ctx.globalAlpha = (i / trail.length) * 0.5; ctx.beginPath(); ctx.arc(t.x, t.y, ball.r * (0.5 + 0.5 * i / trail.length), 0, Math.PI * 2); ctx.fill(); });
+            ctx.globalAlpha = 1.0; ctx.save(); ctx.shadowBlur = 10 + (ball.invincible ? 25 : ball.energyLevel * 10); ctx.shadowColor = ball.color;
+            ctx.fillStyle = ball.color; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2); ctx.fill(); ctx.restore();
+            [p1, p2].forEach(p => { const bC = (p===p1?p1Color:p2Color); ctx.save(); ctx.shadowBlur = 5 + (p.flash * 35); ctx.shadowColor = bC; ctx.globalAlpha = 0.4 + (p.flash * 0.6); ctx.fillStyle = bC; ctx.fillRect(p.x, p.y, p.w, p.h); if (p.flash > 0) { ctx.globalAlpha = p.flash; ctx.fillStyle = "#fff"; ctx.fillRect(p.x, p.y, p.w, p.h); p.flash *= 0.92; } ctx.restore(); });
+            particles.forEach(p => { ctx.fillStyle = p.color; ctx.globalAlpha = p.life; ctx.fillRect(p.x, p.y, 4, 4); });
+            ctx.restore();
+        }
+
+        function loop(timestamp) { if (!lastTime) lastTime = timestamp; const deltaTime = timestamp - lastTime; lastTime = timestamp; update(Math.min(deltaTime / 16.67, 3.0)); draw(); requestAnimationFrame(loop); }
+        function createColorPickers() { [p1Color, p2Color].forEach((pc, i) => { const container = document.getElementById(`p${i+1}-colors`); colors.forEach(c => { const b = document.createElement('div'); b.className = `color-box ${c===(i===0?p1Color:p2Color)?'active':''}`; b.style.backgroundColor = c; b.onclick = (e) => { e.stopPropagation(); container.querySelectorAll('.color-box').forEach(x => x.classList.remove('active')); b.classList.add('active'); if(i===0) p1Color=c; else p2Color=c; }; container.appendChild(b); }); }); }
+        window.onresize = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
+        createColorPickers(); init(); requestAnimationFrame(loop);
+    </script>
+</body>
+</html>
