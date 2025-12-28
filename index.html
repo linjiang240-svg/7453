@@ -439,6 +439,8 @@
             if (gameState !== 'WAITING_SERVE' || freezeTimer > 0) return;
             gameState = 'PLAYING'; 
             msgUi.style.display = 'none';
+            ball.r = ball.baseR;            // 重製球的半徑為初始值 
+            ball.absorptionCount = 0;      // 重製吸收奇點的計數
             const angle = (Math.random()-0.5)*(Math.PI/4);
             const speed = 12;
             ball.dx = (ball.x < canvas.width/2 ? speed : -speed)*Math.cos(angle);
@@ -561,7 +563,7 @@
         function init() {
             canvas.width = window.innerWidth;
             canvas.height = window.innerHeight;
-            const ph = canvas.height * 0.26;
+            const ph = canvas.height * 0.28;
             ball = { x: canvas.width/2, y: canvas.height/2, dx: 0, dy: 0, r: 10, baseR: 10, absorptionCount: 0, color: "#ffffff", energyLevel: 0, invincible: false };
             p1 = { x: 30, y: canvas.height/2-ph/2, w: 15, h: ph, score: 0, flash: 0 };
             p2 = { x: canvas.width-45, y: canvas.height/2-ph/2, w: 15, h: ph, score: 0, flash: 0 };
@@ -584,7 +586,7 @@
             topAuraFlare *= Math.pow(0.9, timeScale); botAuraFlare *= Math.pow(0.9, timeScale);
 
             if (gameState === 'MENU') return;
-            const paddleSpeed = 28 * timeScale;
+            const paddleSpeed = 29 * timeScale;
             if (keys['w'] || keys['W']) p1.y -= paddleSpeed; if (keys['s'] || keys['S']) p1.y += paddleSpeed;
             if (isP2AI && gameState === 'PLAYING') {
                 const targetY = ball.y - p2.h/2, aiSpeed = (ball.dx > 0 ? 19 : 9) * timeScale;
